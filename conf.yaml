@@ -1,0 +1,58 @@
+# 爬虫相关配置
+# 解释：使用request实现友链文章爬取，并放置到根目录的all.json下
+#   enable:             是否启用爬虫
+#   json_url:           请填写对应格式json的地址，仅支持网络地址
+#   article_count:      请填写每个博客需要获取的最大文章数量
+#   merge_result:       默认关闭，仅展示 FriendLinks 已发布的友链
+#     enable:           是否启用合并功能，该功能提供与自部署的友链合并功能，可以解决服务器部分国外网站无法访问的问题
+#     merge_json_url:   提供 all.json 和 errors.json 的站点地址
+spider_settings:
+  enable: true
+  json_url: "https://raw.githubusercontent.com/Hsuant/CDN/main/links/active.json"
+  article_count: 15
+  merge_result:
+    enable: false
+    merge_json_url: "https://blog.devnest.top"
+
+# 博客邮件订阅，开源配置默认关闭
+# 新旧订阅均须通过邮件确认，申请账号在原 Issue 评论确认码后才推送新文章。评论“退订”取消。
+# 需设置 SMTP_EMAIL 和 SMTP_PWD，环境变量 FCL_REPO 优先于下方仓库配置。
+#   enable:             是否启用邮箱推送功能
+#   github_username:    GitHub 用户名，用于构建issue api地址
+#   github_repo:        GitHub 仓库名，用于构建issue api地址
+#   your_blog_url:      你的博客地址
+#   website_info:       你的博客信息
+#     title:            你的博客标题，如果启用了推送，用于生成邮件主题
+rss_subscribe:
+  enable: false
+  # 下方为示例，自部署时填写实际的 Issue 仓库，可通过 FCL_REPO 覆盖。
+  github_username: Hsuant
+  github_repo: FeedGlide
+  your_blog_url: https://blog.devnest.top/
+  email_template: "./notify/template.html"
+  website_info:
+    title: "Hsuant 的朋友圈"
+
+# SMTP 配置
+# 关闭 rss_subscribe 后可以省略 SMTP 配置。
+
+#   server：            SMTP 服务器地址
+#   port：              SMTP 端口号
+#   use_tls：           是否使用 tls 加密
+smtp:
+  server: smtp.gmail.com
+  port: 587
+  use_tls: true
+
+# 特殊 RSS 地址指定，可省略或置空。
+# 解释：用于指定特殊RSS地址，如B站专栏等不常见RSS地址后缀，可以添加多个
+#   site:               优先使用站点主页 URL 区分同名友链
+#   name:               兼容旧配置，仅在名称唯一时生效
+#   url:                指定的RSS地址
+specific_RSS:
+  - name: "Cloud"
+    url: "https://www.cloudofficial.top/rss/feed.xml"
+  - name: "南蛮子懋和"
+    url: "https://www.dao.js.cn/feed.php"
+  # - name: "無名小栈"
+  #   url: "https://blog.imsyy.top/rss.xml"

@@ -1,0 +1,72 @@
+name: FeedGlide 邮箱订阅
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  subscription:
+    if: >-
+      ${{ !github.event.issue.pull_request &&
+      startsWith(github.event.issue.title, '[邮箱订阅]') &&
+      (github.event_name == 'issues' ||
+       (github.event.comment.user.id == github.event.issue.user.id && github.event.comment.body == '退订')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'issues'
+        with:
+          persist-credentials: false
+          sparse-checkout: conf.yaml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        if: github.event_name == 'issues'
+        with:
+          python-version: '3.12'
+      - name: Check whether new subscriptions are enabled
+        id: config
+        if: github.event_name == 'issues'
+        run: |
+          python -m pip install --quiet PyYAML==6.0.1
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import yaml
+          from pathlib import Path
+
+          config = yaml.safe_load(Path('conf.yaml').read_bytes())
+          enabled = config.get('rss_subscribe', {}).get('enable') is True
+          print(f"accept={str(enabled).lower()}")
+          PY
+      - uses: actions/github-script@v7
+        env:
+          ACCEPT: ${{ steps.config.outputs.accept }}
+        with:
+          script: |
+            const { issue } = context.payload;
+            const ref = { ...context.repo, issue_number: issue.number };
+            const api = github.rest.issues;
+            if (context.eventName === 'issue_comment') {
+              if (issue.labels.some(label => label.name === 'subscribed')) {
+                await api.removeLabel({ ...ref, name: 'subscribed' });
+              }
+              await api.createComment({ ...ref, body: '已取消订阅，后续任务将不再向此申请推送文章。' });
+              return;
+            }
+            if (process.env.ACCEPT !== 'true') {
+              await api.createComment({ ...ref, body: '本站暂未开放邮件订阅，本次申请未登记。' });
+              await api.update({ ...ref, state: 'closed' });
+              return;
+            }
+            const address = issue.title.slice('[邮箱订阅]'.length).trim();
+            if (address.length > 254 || !/^[\w.!#$%&'*+/=?^\x60{|}~-]+@[\w-]+(?:\.[\w-]+)+$/.test(address)) {
+              await api.createComment({ ...ref, body: '邮箱格式无效，请按模板重新提交。' });
+              return;
+            }
+            await api.addLabels({ ...ref, labels: ['subscribed'] });
+            await api.update({ ...ref, state: 'closed' });
+            await api.createComment({ ...ref, body: '已登记申请。请在下一轮任务后查收确认邮件，并用本账号在此评论邮件中的确认码。关闭 Issue 不影响评论。退订请单独评论“退订”。' });

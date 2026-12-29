@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="FeedGlide 汇集友链博客的 RSS 和 Atom 更新，按时间浏览朋友们的新文章。">
+    <title>Hsuant朋友圈</title>
+    <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48 64x64 128x128 256x256">
+    <link rel="icon" href="./main/icon.svg" type="image/svg+xml" sizes="any">
+    <script>
+        const themeKey = 'HsuantCircle.theme';
+        let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        try { theme = localStorage.getItem(themeKey) || theme; } catch {}
+        document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="./main/home.css">
+    <link rel="stylesheet" href="./main/fclite.css">
+</head>
+<body>
+    <header class="wrap masthead">
+        <a class="brand" href="./">
+            <img src="./main/icon.svg" alt="" width="34" height="34">FeedGlide
+        </a>
+        <nav aria-label="站点导航">
+            <a href="https://blog.devnest.top/">博客<span>首页</span></a>
+            <a href="https://blog.devnest.top/links/">友链<span>列表</span></a>
+            <button id="theme-toggle" type="button" aria-label="暗色模式" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path class="moon" d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/>
+                    <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g>
+                </svg>
+            </button>
+        </nav>
+    </header>
+    <main>
+        <div class="landscape">
+            <div class="wrap">
+                <h1>Hsuant 的朋友圈</h1>
+                <p>沿着友链，看看朋友们最近写了什么。</p>
+                <svg class="flight" viewBox="0 0 230 102" aria-hidden="true">
+                    <path d="M2 97C71 91 127 29 88 30S93 124 188 25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="5 6"/>
+                    <path d="M173 20 222 4 206 47 192 30 184 36 186 26Z" fill="#fff" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                    <path d="m184 36 2-10 36-22-30 26Z" fill="#afcff1" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                </svg>
+            </div>
+        </div>
+        <div class="wrap" id="feedglide"></div>
+        <noscript>请启用 JavaScript 查看文章，或直接打开 <a href="./all.json">文章数据</a>。</noscript>
+    </main>
+    <footer class="wrap">
+        <span>FeedGlide</span>
+        <a href="./all.json">文章数据</a>
+        <a href="https://github.com/Hsuant/FriendLinks/issues/new/choose">申请友链</a>
+    </footer>
+    <script>
+        window.UserConfig ??= { page_turning_number: 24 };
+        const toggle = document.getElementById('theme-toggle');
+        const html = document.documentElement;
+        toggle.setAttribute('aria-pressed', html.dataset.theme === 'dark');
+        toggle.onclick = () => {
+            const dark = html.dataset.theme !== 'dark';
+            html.dataset.theme = dark ? 'dark' : 'light';
+            toggle.setAttribute('aria-pressed', dark);
+            try { localStorage.setItem(themeKey, html.dataset.theme); } catch {}
+        };
+    </script>
+    <script src="./main/fclite.js"></script>
+</body>
+</html>
