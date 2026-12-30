@@ -51,7 +51,7 @@ export class CircleView {
                         <div><dt>文章</dt><dd>${stats.article_num}</dd></div>
                     </dl>
                     <div class="fcl-updated"></div>
-                    <a class="fcl-credit" href="https://github.com/Hsuant" target="_blank" rel="noopener">FeedGlide</a>
+                    <a class="fcl-credit" target="_blank" rel="noopener">FeedGlide</a>
                 </div>
             </aside>
             <dialog id="fcl-modal" aria-labelledby="fcl-modal-author-name-link">
@@ -63,6 +63,9 @@ export class CircleView {
                 </div>
             </dialog>
         `;
+        if (root.dataset.project?.startsWith('https://github.com/')) {
+            layout.querySelector('.fcl-credit').href = root.dataset.project;
+        }
         layout.querySelector('.fcl-updated').textContent = '更新于 ' + stats.last_updated_time.slice(0, 16);
         this.container = layout.querySelector('#fcl-articles-container');
         this.more = layout.querySelector('#fcl-load-more-btn');

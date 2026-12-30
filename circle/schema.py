@@ -27,6 +27,19 @@ def site_id(url, *, origin_only=False):
     return parts._replace(netloc=host, path=path, query='', fragment='').geturl()
 
 
+def public_site(data):
+    if not isinstance(data, dict):
+        return {}
+    site = {key: data[key] for key in ('link', 'links', 'rss') if valid_url(data.get(key))}
+    title = data.get('title')
+    if isinstance(title, str) and len(title.splitlines()) == 1:
+        site['title'] = title.strip()
+    repo = data.get('issues_repo')
+    if isinstance(repo, str) and re.fullmatch(r'[\w.-]+/[\w.-]+', repo):
+        site['issues_repo'] = repo
+    return site
+
+
 def valid_article(item):
     return (isinstance(item, dict) and valid_url(item.get('link'))
             and all(isinstance(item.get(key), str) for key in ('title', 'author', 'created'))

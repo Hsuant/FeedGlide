@@ -1,14 +1,18 @@
 import argparse
 import logging
 import os
+from dataclasses import replace
 from pathlib import Path
+
+from requests import RequestException
 
 from circle.aggregate import aggregate, merge_remote
 from circle.config import ConfigError, load_config
 from circle.crawl import collect
-from circle.feeds import FeedCache
+from circle.feeds import FeedCache, get_json
 from circle.monitor import RunMonitor
-from circle.storage import publish
+from circle.schema import public_site
+from circle.storage import STATE, publish, write_json
 from notify.subscriptions import push_updates
 
 
@@ -37,15 +41,28 @@ def publish_circle(settings, cache=None, monitor=None):
     return True
 
 
+def fetch_site(url):
+    if not url:
+        return {}
+    try:
+        return public_site(get_json(url))
+    except (ValueError, RequestException):
+        logging.warning('本站信息不可用，使用本地配置')
+        return {}
+
+
 def main():
     with RunMonitor() as monitor:
         config = load_config()
         if not config.crawl and not config.subscription:
             return True
         cache = FeedCache()
+        site = fetch_site(config.site_url)
         if config.crawl:
             try:
-                if not publish_circle(config.crawl, cache, monitor):
+                if publish_circle(config.crawl, cache, monitor):
+                    write_json(STATE / 'site.json', site)
+                else:
                     monitor.fail('all_sites_failed')
             except Exception as exc:
                 monitor.finish_crawl(None)
@@ -53,8 +70,15 @@ def main():
         if config.subscription:
             monitor.stage = 'subscription'
             try:
-                if not push_updates(config.subscription, cache):
-                    monitor.fail('delivery_failed')
+                sub = config.subscription
+                blog = sub.blog or site.get('link')
+                if not blog:
+                    monitor.fail('missing_blog_url')
+                else:
+                    sub = replace(sub, blog=blog, title=sub.title or site.get('title') or '朋友圈')
+                    rss = site.get('rss') if blog == site.get('link') else None
+                    if not push_updates(sub, cache, rss=rss):
+                        monitor.fail('delivery_failed')
             except Exception as exc:
                 monitor.fail(type(exc).__name__)
         if 'crawl' not in monitor.errors:
@@ -69,7 +93,7 @@ if __name__ == '__main__':
     parser.add_argument('--check', action='store_true', help='仅校验配置和环境变量')
     try:
         if parser.parse_args().check:
-            load_config()
+            load_config(offline=True)
             logging.info('配置校验通过')
         elif not main():
             raise SystemExit(1)

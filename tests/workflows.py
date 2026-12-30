@@ -38,6 +38,48 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(tests['permissions'], {'contents': 'read'})
         self.assertNotIn('secrets.', str(tests))
 
+    def test_fork_navigation(self):
+        from deploy.stage import render_home
+        from unittest.mock import patch
+        with patch.dict(os.environ, GITHUB_REPOSITORY='alice/circle', clear=True):
+            html = render_home()
+            self.assertIn('alice 的朋友圈', html)
+            self.assertIn('https://github.com/alice/FriendLinks/issues/new/choose', html)
+            self.assertIn('https://github.com/alice/circle', html)
+            self.assertNotIn('博客<span>首页', html)
+            os.environ.update(BLOG_URL='https://example.org/blog/', CIRCLE_TITLE='A & B',
+                              FRIEND_LINKS_REPO='org/links')
+            html = render_home()
+            self.assertIn('https://example.org/blog/links/', html)
+            self.assertIn('https://github.com/org/links/issues/new/choose', html)
+            self.assertIn('<title>A &amp; B</title>', html)
+            os.environ['LINKS_URL'] = 'https://example.org/friends/'
+            self.assertIn('https://example.org/friends/', render_home())
+            os.environ['BLOG_URL'] = 'javascript:alert(1)'
+            with self.assertRaisesRegex(ValueError, 'BLOG_URL'):
+                render_home()
+
+    def test_shared_site_navigation(self):
+        from deploy.stage import render_home
+        from unittest.mock import patch
+        site = {'title': 'A & B', 'link': 'https://blog.test/', 'links': 'https://blog.test/friends',
+                'issues_repo': 'org/apply'}
+        with patch.dict(os.environ, GITHUB_REPOSITORY='alice/circle', clear=True), \
+                patch.object(Path, 'read_bytes', return_value=json.dumps(site).encode()):
+            html = render_home()
+            self.assertIn('A &amp; B 的朋友圈', html)
+            self.assertIn('https://blog.test/friends', html)
+            self.assertIn('github.com/org/apply/issues', html)
+            os.environ.update(BLOG_URL='https://local.test/', CIRCLE_TITLE='Custom', FRIEND_LINKS_REPO='org/local')
+            html = render_home()
+            self.assertIn('https://local.test/links/', html)
+            self.assertNotIn('blog.test', html)
+            self.assertIn('github.com/org/local/issues', html)
+            self.assertIn('<title>Custom</title>', html)
+            del os.environ['CIRCLE_TITLE']
+            os.environ['SITE_SOURCE_URL'] = 'off'
+            self.assertIn('alice 的朋友圈', render_home())
+
     def test_stage_validates_both_files_and_excludes_state(self):
         with TemporaryDirectory() as tmp:
             previous = os.getcwd()

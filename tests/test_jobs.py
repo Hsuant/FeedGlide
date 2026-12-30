@@ -46,7 +46,7 @@ class JobTests(unittest.TestCase):
 
     @patch('requests.Session.request')
     def test_invalid_config_prevents_every_job(self, get):
-        Path('conf.yaml').write_text('spider_settings: {enable: true, article_count: 2}')
+        Path('conf.yaml').write_text('spider_settings: {enable: true, json_url: invalid, article_count: 2}')
         with self.assertRaises(ConfigError):
             main()
         get.assert_not_called()
@@ -63,6 +63,39 @@ class JobTests(unittest.TestCase):
         self.assertEqual((report['status'], report['stage'], report['error']), ('failed', 'crawl', 'Timeout'))
         self.assertNotIn('private-value', str(report))
         self.assertIsNone(report['crawl']['published'])
+
+    @patch.dict(os.environ, GITHUB_REPOSITORY='alice/circle', SMTP_EMAIL='alice@example.org',
+                SMTP_PWD='test-only', clear=True)
+    @patch('run.push_updates', return_value=True)
+    @patch('circle.crawl.get_json', return_value={'version': 'v1', 'content': []})
+    @patch('run.get_json')
+    def test_shared_site_for_page_and_subscription(self, get, friends, push):
+        Path('conf.yaml').write_text('''
+spider_settings: {enable: true, article_count: 1, json_url: https://assets.test/active.json}
+rss_subscribe: {enable: true}
+smtp: {server: smtp.test, port: 587, use_tls: true}
+''')
+        site = {'title': 'Test', 'link': BLOG, 'rss': BLOG + '/feed', 'issues_repo': 'blog/apply'}
+        get.return_value = dict(site, links='javascript:bad', ignored='unused')
+        self.assertTrue(main())
+        get.assert_called_once_with('https://assets.test/site.json')
+        self.assertEqual(json.loads(Path('state/site.json').read_bytes()), site)
+        sub = push.call_args.args[0]
+        self.assertEqual((sub.title, sub.blog, push.call_args.kwargs['rss']), ('Test', BLOG, BLOG + '/feed'))
+        os.environ['BLOG_URL'] = 'https://local.test'
+        self.assertTrue(main())
+        self.assertEqual(push.call_args.args[0].blog, 'https://local.test')
+        self.assertIsNone(push.call_args.kwargs['rss'])
+        get.side_effect = requests.Timeout()
+        with self.assertLogs(level='WARNING'):
+            self.assertTrue(main())
+        self.assertEqual(json.loads(Path('state/site.json').read_bytes()), {})
+        del os.environ['BLOG_URL']
+        push.reset_mock()
+        with self.assertLogs(level='ERROR'):
+            self.assertFalse(main())
+        push.assert_not_called()
+        self.assertTrue(Path('all.json').is_file())
 
     def test_failed_serialization_preserves_snapshot(self):
         write_json('all.json', [])

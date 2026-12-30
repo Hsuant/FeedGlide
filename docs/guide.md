@@ -4,7 +4,7 @@
 
 ## 数据流与模块边界
 
-默认数据源是 [Hsuant/FriendLinks](https://github.com/Hsuant/FriendLinks) 审核后[发布到 CDN](https://github.com/Hsuant/FriendLinks/blob/main/.github/workflows/generator.yml) 的 [active.json](https://raw.githubusercontent.com/Hsuant/CDN/main/links/active.json)。默认只读取已发布名单。添加、移除或调整分组均在上游完成。
+GitHub Actions 默认根据 [FriendLinks](https://github.com/Hsuant/FriendLinks) 的 `config.yml` 选择 CDN 仓库，读取 `main/links/active.json`。默认只读取已发布名单。添加、移除或调整分组均在上游完成。
 
 | 环节 | 模块 | 职责 |
 | --- | --- | --- |
@@ -49,20 +49,20 @@
 
 ## 配置与部署
 
-在 [static/index.html](../static/index.html) 修改示例站名、博客首页、友链列表和申请链接。浏览器标签页标题与页面内的站点名称可分别设置。若启用邮件，另在 `rss_subscribe.website_info.title` 中填写邮件使用的站名。
+通过[页面配置](../README.md#页面配置)设置 `CIRCLE_TITLE`、`BLOG_URL`、`LINKS_URL` 和 `FRIEND_LINKS_REPO`。静态发布和 `server.py` 均渲染 [首页模板](../static/index.html)。默认取 FriendLinks 发布的 `site.json`。`SITE_SOURCE_URL=off` 可关闭共享，已有页面变量优先。订阅地址依次取 `BLOG_URL`、`rss_subscribe.your_blog_url` 和共享 `link`。邮件主题优先使用 `rss_subscribe.website_info.title`，留空时跟随共享站名。
 
 ### GitHub Actions
 
 1. 检查 [conf.yaml](../conf.yaml) 中的友链数据源。若要启用邮件订阅，请先配置仓库 Actions Secrets `SMTP_EMAIL`、`SMTP_PWD`，确认 SMTP 服务器、博客地址和站点名称，再开启 `rss_subscribe.enable`。
 2. 开启 Actions，邮件订阅另需开启 Issues。工作流 `FeedGlide` 每 4 小时运行一次。只有默认分支能执行生产抓取、发信和发布。工作流文件路径保留，以便继续恢复同一工作流的历史产物。
 3. **首次启用订阅或旧版订阅升级**时，如果没有 `state/subscribers.json`，请在默认分支手动运行 `FeedGlide` 并勾选 `initialize_subscriptions`。已有登记表不会被覆盖。日常运行缺少登记表时会暂停发信并报告失败，优先恢复历史。只有确定需要重新确认所有邮箱时才重新初始化。
-4. 在静态托管平台选择 `page` 为生产分支，检查首页、`/all.json`、`/errors.json` 与 `/main/fclite/data.js`。不要公开托管源码根目录或 `state/`。可参考 [Vercel](../static/vercel.png)、[Zeabur](../static/zeabur.png)、[Cloudflare Pages](../static/cloudflare.png) 的分支设置。
+4. 在静态托管平台选择 `page` 为生产分支，检查首页、`/all.json`、`/errors.json` 与 `/main/fclite/data.js`。不要公开托管源码根目录或 `state/`。可参考 [Vercel](../README.md#部署到-vercel)、[Zeabur](../static/zeabur.png)、[Cloudflare Pages](../static/cloudflare.png) 的分支设置。
 
 抓取任务仅需读取代码、Issue 和历史产物。独立发布任务只接收本轮验证通过的公开文件，保留对 `page` 分支的覆盖发布行为。工作流不再批量删除运行历史。回归测试由 `test.yml` 在代码推送、Pull Request 或手动运行时执行，不使用生产密钥。
 
 ### 友链来源
 
-默认使用 FriendLinks v1 格式。兼容旧版 JSON，例如 `{"friends":[["小站","https://example.org/","https://example.org/avatar.png"]]}`。自定义来源时将 `spider_settings.json_url` 指向相应文件。特殊 RSS 地址可按站点设置，路径也参与匹配。
+默认使用 FriendLinks v1 格式。兼容旧版 JSON，例如 `{"friends":[["小站","https://example.org/","https://example.org/avatar.png"]]}`。[来源优先级](../README.md#友链抓取) 从高到低依次为 `CDN_SOURCE_URL`、`CDN_REPO`、`spider_settings.json_url`、工作流输入 `cdn_repo`、FriendLinks 的 `cdn.repo` 和上游所有者的 `CDN` 仓库。特殊 RSS 地址可按站点设置，路径也参与匹配。
 
 ```yaml
 specific_RSS:
@@ -78,11 +78,11 @@ specific_RSS:
 2. 首次运行任务时向申请邮箱发送确认邮件。请在 7 天内使用创建 Issue 的账号，在原 Issue 下单独评论完整的 `确认 <确认码>`。以定时任务核验时为准，过期请重新申请。
 3. 核验通过后才会收到新检测到的站长博客文章。退订时使用原账号在对应 Issue 下单独评论 `退订`，工作流会移除标签。
 4. 重复申请优先保留原来的已确认或未过期申请。系统先完成名单分页和评论核验，再发送确认邮件。每次发信后单独记录结果。
-5. 自部署时可用 `GITHUB_TOKEN` 读取 Issue，`FCL_REPO` 指定实际的 Issue 仓库（请将配置示例 `Hsuant/FeedGlide` 替换成实际仓库），Actions 自动提供这两项。请仅保留一个推送任务，避免多台机器重复发信。SMTP 使用 `use_tls: true` 时通过 STARTTLS 加密。
+5. 自部署时可用 `GITHUB_TOKEN` 读取 Issue，`FCL_REPO` 指定实际的 Issue 仓库（例如 `alice/my-circle`），Actions 自动提供这两项。请仅保留一个推送任务，避免多台机器重复发信。SMTP 使用 `use_tls: true` 时通过 STARTTLS 加密。
 
 ### 跨轮状态
 
-Actions 用 `last_articles` 产物保存以下三个文件。自部署需保留 `state/` 并避免并行写入。首次运行可从旧版 `rss_subscribe/` 复制缓存和历史，原文件保留。旧版默认模板路径兼容 `notify/template.html`。
+页面使用的 `state/site.json` 每次成功抓取时重新生成，无需跨轮恢复。Actions 用 `last_articles` 产物保存以下三个文件。自部署需保留 `state/` 并避免并行写入。首次运行可从旧版 `rss_subscribe/` 复制缓存和历史，原文件保留。旧版默认模板路径兼容 `notify/template.html`。
 
 - `feed_cache.json` 记录已验证的 RSS 地址。指定源优先，自动探测的缓存失效后按候选列表重新查找。
 - `subscribers.json` 以邮箱摘要关联申请地址和确认状态。记录丢失后需要重新确认。确认邮件临时失败最多尝试 3 次，永久拒收或达到上限后需重新申请。
@@ -115,7 +115,7 @@ SMTP 4xx 和网络错误可有限重试，5xx 永久拒收停止重试。认证�
 
 ## 自部署
 
-使用 Python 3.12，在仓库根目录安装依赖并检查配置。正常运行会访问配置的数据源，启用订阅后也会发送邮件。
+使用 Python 3.12，本地请先设置 `FRIEND_LINKS_REPO` 跟随上游，或设置 `CDN_REPO`、`CDN_SOURCE_URL`、`spider_settings.json_url` 之一固定来源，然后在仓库根目录安装依赖并检查配置。正常运行会访问配置的数据源，启用订阅后也会发送邮件。
 
 ```bash
 python3 -m pip install -r requirements.txt -r deploy/requirements.txt
@@ -150,4 +150,4 @@ python -m tests.browser
 
 项目代码遵循 [MIT 许可证](../LICENSE)。重新发布时请保留原版权声明和许可文本。
 
-请在本仓库的 Issues 中反馈问题。友链申请请前往 [Hsuant/FriendLinks](https://github.com/Hsuant/FriendLinks/issues/new/choose)。
+请在本仓库的 Issues 中反馈问题。友链申请请使用部署站点页脚的「申请友链」入口。

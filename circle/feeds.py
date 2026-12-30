@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import timedelta, timezone
@@ -13,12 +14,13 @@ from dateutil import parser
 from .schema import site_id, valid_url
 from .storage import STATE, state_file, write_json
 
+PROJECT = os.getenv('GITHUB_REPOSITORY', '')
 HEADERS_JSON = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/123.0.0.0 Safari/537.36 "
-        "(FeedGlide/1.0; +https://github.com/Hsuant)"
+        "(FeedGlide/1.0" + (f"; +https://github.com/{PROJECT}" if PROJECT else "") + ")"
     ),
     "X-Friend-Circle": "1.0"
 }

@@ -33,6 +33,79 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.crawl.feeds, {})
         self.assertIsNone(config.crawl.merge_url)
 
+    @patch.dict(os.environ, clear=True)
+    @patch('requests.get')
+    def test_cdn_source_priority(self, get):
+        get.return_value.status_code = 404
+        self.raw['spider_settings']['json_url'] = ''
+        with self.assertRaisesRegex(ConfigError, 'CDN_REPO'):
+            self.load()
+        os.environ.update(GITHUB_REPOSITORY_OWNER='alice', CDN_REPO='', CDN_SOURCE_URL='')
+        self.assertEqual(self.load().crawl.url, 'https://raw.githubusercontent.com/alice/CDN/main/links/active.json')
+        self.assertEqual(get.call_args.args[0], 'https://api.github.com/repos/alice/FriendLinks/contents/config.yml')
+        os.environ['DISPATCH_CDN_REPO'] = 'team/live'
+        self.assertIn('/team/live/main/', self.load().crawl.url)
+        self.raw['spider_settings']['json_url'] = 'https://example.org/list'
+        self.assertEqual(self.load().crawl.url, 'https://example.org/list')
+        os.environ['CDN_REPO'] = 'org/assets'
+        self.assertEqual(self.load().crawl.url, 'https://raw.githubusercontent.com/org/assets/main/links/active.json')
+        os.environ['CDN_SOURCE_URL'] = 'https://example.org/override'
+        self.assertEqual(self.load().crawl.url, 'https://example.org/override')
+        self.assertEqual(get.call_count, 1)
+
+    @patch.dict(os.environ, FRIEND_LINKS_REPO='team/links', clear=True)
+    @patch('requests.get')
+    def test_follow_upstream_config(self, get):
+        self.raw['spider_settings']['json_url'] = ''
+        self.path.write_text(yaml.safe_dump(self.raw), encoding='utf-8')
+        load_config(self.path, offline=True)
+        get.assert_not_called()
+        get.return_value.content = b'cdn: {repo: org/custom}'
+        config = self.load()
+        self.assertEqual(get.call_args.args[0], 'https://api.github.com/repos/team/links/contents/config.yml')
+        self.assertEqual(config.crawl.url, 'https://raw.githubusercontent.com/org/custom/main/links/active.json')
+        self.assertEqual(config.site_url, 'https://raw.githubusercontent.com/org/custom/main/links/site.json')
+        for content in (b'cdn: {repo: ""}', b'issues: {}'):
+            get.return_value.content = content
+            self.assertIn('/team/CDN/main/', self.load().crawl.url)
+        for content in (b'cdn: [broken', b'cdn: {repo: ../other}', b'cdn: {repo: 42}'):
+            get.return_value.content = content
+            with self.assertRaises(ConfigError):
+                self.load()
+        from requests import Timeout
+        get.side_effect = Timeout()
+        with self.assertRaisesRegex(ConfigError, 'config.yml'):
+            self.load()
+
+    @patch.dict(os.environ, clear=True)
+    @patch('requests.get')
+    def test_shared_site_configuration_is_offline(self, get):
+        self.assertEqual(self.load().site_url, '')
+        self.raw['spider_settings']['json_url'] = 'https://example.org/links/active.json'
+        self.assertEqual(self.load().site_url, 'https://example.org/links/site.json')
+        os.environ['SITE_SOURCE_URL'] = 'https://profile.example.org/metadata'
+        self.assertEqual(self.load().site_url, os.environ['SITE_SOURCE_URL'])
+        os.environ['SITE_SOURCE_URL'] = 'off'
+        self.assertEqual(self.load().site_url, '')
+        os.environ['SITE_SOURCE_URL'] = 'javascript:bad'
+        with self.assertRaisesRegex(ConfigError, 'SITE_SOURCE_URL'):
+            self.load()
+        get.assert_not_called()
+
+    def test_invalid_cdn_source(self):
+        self.raw['spider_settings']['json_url'] = ''
+        for settings in ({'CDN_REPO': 'assets'}, {'CDN_SOURCE_URL': 'https://'}):
+            with patch.dict(os.environ, settings, clear=True), self.assertRaises(ConfigError):
+                self.load()
+
+    @patch.dict(os.environ, SMTP_PWD='test', SMTP_EMAIL='sender@example.org',
+                GITHUB_REPOSITORY='alice/news', BLOG_URL='https://example.org/', clear=True)
+    def test_subscription_uses_deployment_defaults(self):
+        self.raw['rss_subscribe']['enable'] = True
+        sub = self.load().subscription
+        self.assertEqual(sub.repo, 'alice/news')
+        self.assertEqual(sub.blog, 'https://example.org/')
+
     def test_invalid_crawler_fields(self):
         self.raw['rss_subscribe']['enable'] = False
         fields = [('enable', 'false'), ('article_count', True), ('article_count', -1),

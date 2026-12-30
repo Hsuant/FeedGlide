@@ -1,18 +1,18 @@
 # 爬虫相关配置
 # 解释：使用request实现友链文章爬取，并放置到根目录的all.json下
 #   enable:             是否启用爬虫
-#   json_url:           请填写对应格式json的地址，仅支持网络地址
+#   json_url:           留空自动跟随 FriendLinks 的 cdn.repo，CDN_SOURCE_URL 和 CDN_REPO 优先
 #   article_count:      请填写每个博客需要获取的最大文章数量
 #   merge_result:       默认关闭，仅展示 FriendLinks 已发布的友链
 #     enable:           是否启用合并功能，该功能提供与自部署的友链合并功能，可以解决服务器部分国外网站无法访问的问题
 #     merge_json_url:   提供 all.json 和 errors.json 的站点地址
 spider_settings:
   enable: true
-  json_url: "https://raw.githubusercontent.com/Hsuant/CDN/main/links/active.json"
+  json_url: ""
   article_count: 15
   merge_result:
     enable: false
-    merge_json_url: "https://blog.devnest.top"
+    merge_json_url: "" # 启用合并时填写另一套朋友圈的地址
 
 # 博客邮件订阅，开源配置默认关闭
 # 新旧订阅均须通过邮件确认，申请账号在原 Issue 评论确认码后才推送新文章。评论“退订”取消。
@@ -26,12 +26,12 @@ spider_settings:
 rss_subscribe:
   enable: false
   # 下方为示例，自部署时填写实际的 Issue 仓库，可通过 FCL_REPO 覆盖。
-  github_username: Hsuant
+  github_username: ""
   github_repo: FeedGlide
-  your_blog_url: https://blog.devnest.top/
+  your_blog_url: "" # 优先用 BLOG_URL，留空跟随共享站点的 link
   email_template: "./notify/template.html"
   website_info:
-    title: "Hsuant 的朋友圈"
+    title: "" # 默认使用共享站名，独立部署时回退到「朋友圈」
 
 # SMTP 配置
 # 关闭 rss_subscribe 后可以省略 SMTP 配置。

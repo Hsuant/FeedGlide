@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="FeedGlide 汇集友链博客的 RSS 和 Atom 更新，按时间浏览朋友们的新文章。">
-    <title>Hsuant朋友圈</title>
+    <title>{{ title }}</title>
     <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48 64x64 128x128 256x256">
     <link rel="icon" href="./main/icon.svg" type="image/svg+xml" sizes="any">
     <script>
@@ -22,8 +22,8 @@
             <img src="./main/icon.svg" alt="" width="34" height="34">FeedGlide
         </a>
         <nav aria-label="站点导航">
-            <a href="https://blog.devnest.top/">博客<span>首页</span></a>
-            <a href="https://blog.devnest.top/links/">友链<span>列表</span></a>
+            {% if blog %}<a href="{{ blog }}">博客<span>首页</span></a>{% endif %}
+            {% if links %}<a href="{{ links }}">友链<span>列表</span></a>{% endif %}
             <button id="theme-toggle" type="button" aria-label="暗色模式" aria-pressed="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path class="moon" d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/>
@@ -35,7 +35,7 @@
     <main>
         <div class="landscape">
             <div class="wrap">
-                <h1>Hsuant 的朋友圈</h1>
+                <h1>{{ title }}</h1>
                 <p>沿着友链，看看朋友们最近写了什么。</p>
                 <svg class="flight" viewBox="0 0 230 102" aria-hidden="true">
                     <path d="M2 97C71 91 127 29 88 30S93 124 188 25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="5 6"/>
@@ -44,13 +44,13 @@
                 </svg>
             </div>
         </div>
-        <div class="wrap" id="feedglide"></div>
+        <div class="wrap" id="feedglide" data-project="{{ project }}"></div>
         <noscript>请启用 JavaScript 查看文章，或直接打开 <a href="./all.json">文章数据</a>。</noscript>
     </main>
     <footer class="wrap">
         <span>FeedGlide</span>
         <a href="./all.json">文章数据</a>
-        <a href="https://github.com/Hsuant/FriendLinks/issues/new/choose">申请友链</a>
+        {% if apply %}<a href="{{ apply }}">申请友链</a>{% endif %}
     </footer>
     <script>
         window.UserConfig ??= { page_turning_number: 24 };

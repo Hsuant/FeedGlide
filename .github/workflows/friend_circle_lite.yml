@@ -5,6 +5,10 @@ on:
     - cron: "0 */4 * * *"
   workflow_dispatch:
     inputs:
+      cdn_repo:
+        description: 本次发布的 CDN 仓库（owner/repo），留空自动读取 FriendLinks 配置
+        type: string
+        required: false
       initialize_subscriptions:
         description: 缺少订阅登记表时允许初始化，并向原申请发送确认邮件
         type: boolean
@@ -19,6 +23,15 @@ jobs:
   circle:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
+    env:
+      CDN_REPO: ${{ vars.CDN_REPO }}
+      DISPATCH_CDN_REPO: ${{ inputs.cdn_repo }}
+      CDN_SOURCE_URL: ${{ vars.CDN_SOURCE_URL }}
+      SITE_SOURCE_URL: ${{ vars.SITE_SOURCE_URL }}
+      FRIEND_LINKS_REPO: ${{ vars.FRIEND_LINKS_REPO }}
+      BLOG_URL: ${{ vars.BLOG_URL }}
+      LINKS_URL: ${{ vars.LINKS_URL }}
+      CIRCLE_TITLE: ${{ vars.CIRCLE_TITLE }}
     permissions:
       contents: read
       issues: read

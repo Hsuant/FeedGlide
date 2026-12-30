@@ -64,7 +64,7 @@ class ArticleHistory:
         return success
 
 
-def push_updates(settings, cache=None):
+def push_updates(settings, cache=None, *, rss=None):
     registry = SubscriberRegistry(settings.repo)
     if os.getenv('FCL_REQUIRE_REGISTRY') == 'true' and not registry.path.exists():
         logging.error('缺少订阅确认记录，已暂停发信。请恢复历史或手动初始化订阅。')
@@ -72,7 +72,7 @@ def push_updates(settings, cache=None):
     history = ArticleHistory()
     mailer = Mailer(settings)
     with requests.Session() as session:
-        feed = FeedReader(session, cache).read(settings.blog)
+        feed = FeedReader(session, cache).read(settings.blog, specific_url=rss)
     try:
         recipients, complete = registry.sync(mailer)
         if feed.success and feed.articles:

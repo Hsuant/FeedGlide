@@ -3,11 +3,12 @@ import random
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.cors import CORSMiddleware
 
 from circle.schema import readable_snapshot, valid_errors
+from deploy.stage import render_home
 
 PORT = 1223
 ROOT = Path(__file__).resolve().parent
@@ -26,7 +27,7 @@ for route, folder in [('static', 'static'), ('main', 'main'), ('fclite', 'main/f
 
 @app.get('/')
 def root():
-    return FileResponse(ROOT / 'static/index.html')
+    return HTMLResponse(render_home())
 
 
 @app.get('/favicon.ico')

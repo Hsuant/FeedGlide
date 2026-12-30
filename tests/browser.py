@@ -4,6 +4,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from deploy.stage import render_home
+
 ROOT = Path(__file__).resolve().parents[1]
 ARTICLE = dict(title='Page <em>literal</em>', link='https://example.org/story', author='A', created='')
 POSTS = [dict(ARTICLE, link=ARTICLE['link'] + str(i)) for i in range(25)]
@@ -49,7 +51,7 @@ def check(browser, mode):
                          dict(ARTICLE, link='https://example.org/other/1', site='https://example.org/other')]
             return route.fulfill(json=snapshot(posts))
         if path == '/':
-            html = (ROOT / 'static/index.html').read_text(encoding='utf-8')
+            html = render_home()
             if mode == 'alias':
                 html = html.replace('feedglide', 'friend-circle-lite-root')
             if mode == 'legacy':
@@ -76,7 +78,7 @@ def check(browser, mode):
         page.add_init_script("localStorage.setItem('HsuantCircle:http://testserver/all.json',"
                              + value[mode] + ")")
     page.goto('http://testserver/')
-    assert page.title() == 'Hsuant朋友圈'
+    assert page.title() == page.locator('h1').inner_text() and page.title()
     assert page.locator('link[rel="icon"][type="image/svg+xml"]').get_attribute('href') == './main/icon.svg'
     assert page.locator('.brand img').evaluate('el => el.naturalWidth > 0')
     root = {'alias': '#friend-circle-lite-root', 'legacy': '#hsuantcircle'}.get(mode, '#feedglide')
